@@ -1,10 +1,12 @@
 import os
 import re
 
+import chromadb
 from pypdf import PdfReader
 
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 150
+TOP_K = 4
 
 
 def read_pdf(file):
@@ -60,15 +62,44 @@ def make_chunks(pages):
     ]
 
 
+def build_index(chunks):
+    """Embed every chunk and store it in ChromaDB with its page number."""
+    client = chromadb.EphemeralClient()
+    collection = client.create_collection(
+        "policy", metadata={"hnsw:space": "cosine"}
+    )
+    for i in range(0, len(chunks), 100):
+        batch = chunks[i:i + 100]
+        collection.add(
+            ids=[f"chunk-{i + j}" for j in range(len(batch))],
+            documents=[c["text"] for c in batch],
+            metadatas=[{"page": c["page"]} for c in batch],
+        )
+    return collection
+
+
+def search(collection, question, k=TOP_K):
+    """Return the k chunks closest in meaning to the question."""
+    result = collection.query(query_texts=[question], n_results=k)
+    return [
+        {"text": text, "page": meta["page"], "distance": distance}
+        for text, meta, distance in zip(
+            result["documents"][0], result["metadatas"][0], result["distances"][0]
+        )
+    ]
+
+
 if __name__ == "__main__":
     pages = remove_headers(read_pdf("data/policy.pdf"))
-    chunks = make_chunks(pages)
+    collection = build_index(make_chunks(pages))
+    print("Chunks stored:", collection.count())
 
-    print("Characters after cleaning:", sum(len(text) for _, text in pages))
-    print("Chunks:", len(chunks))
-    print("Longest chunk:", max(len(c["text"]) for c in chunks))
-    print("Headers left:", sum("POLICY WORDINGS Star" in c["text"] for c in chunks))
-
-    for chunk in [c for c in chunks if c["page"] == 32][:2]:
-        print(f"\n--- Page {chunk['page']}, {len(chunk['text'])} characters ---")
-        print(chunk["text"])
+    questions = [
+        "How many days can I take to cancel a new policy and get a refund?",
+        "Is air ambulance covered?",
+        "Is a planned knee replacement covered from day one?",
+    ]
+    for question in questions:
+        print(f"\n=== {question}")
+        for r in search(collection, question):
+            print(f"Page {r['page']} | distance {r['distance']:.2f} | {r['text'][:120]}")
