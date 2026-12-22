@@ -14,6 +14,10 @@ MIN_SECTION = 200  # clauses shorter than this are joined to the next one
 # A numbered clause starts with 1-2 digits, a dot, a space, then a capital or digit,
 # like "10. Home Care Treatment" or "3. 30-day waiting period".
 CLAUSE_START = re.compile(r"(?<!\S)(?=\d{1,2}\. [A-Z0-9])")
+
+# Policies are split into parts like "III - EXCLUSIONS". Each chunk is labelled
+# with its part, so the model knows whether a clause is a cover or an exclusion.
+PART_HEADING = re.compile(r"(?<!\S)(?:I|II|III|IV|V|VI|VII|VIII|IX|X)\s*[-–]\s*([A-Z]{4,})\b")
 TOP_K = 4
 LLM_MODEL = "llama3.2"
 EMBED_MODEL = "nomic-embed-text"  # set to None to use Chroma's built-in model
@@ -24,9 +28,13 @@ NOT_FOUND = "I couldn't find this in the policy."
 
 PROMPT = """You help people understand their health insurance policy.
 Answer the question using ONLY the policy extracts below.
-Each extract starts with its page number, like [Page 11] or [Pages 11-12].
+Each extract starts with its page number, like [Page 11] or [Pages 11-12],
+then the policy section and clause it comes from, like [EXCLUSIONS > Maternity].
 
 Rules:
+- Extracts from the EXCLUSIONS section list things the policy does NOT pay for.
+- DEFINITIONS only explain words. For amounts, limits and time periods,
+  use the clause that states them.
 - Use short, plain language.
 - End every fact with its page number, like (Page 11).
 - If the extracts do not answer the question, reply exactly:
@@ -102,6 +110,13 @@ def make_chunks(pages):
     def page_at(position):
         return page_numbers[bisect.bisect_right(page_starts, position) - 1]
 
+    parts = [(m.start(), m.group(1)) for m in PART_HEADING.finditer(text)]
+
+    def part_at(position):
+        """Return the part a position falls in, like "EXCLUSIONS", or ""."""
+        before = [name for start, name in parts if start <= position]
+        return before[-1] if before else ""
+
     # Cut points: every numbered clause, or every page in the old mode.
     if CHUNKING == "clauses":
         cuts = [m.start() for m in CLAUSE_START.finditer(text)]
@@ -125,8 +140,9 @@ def make_chunks(pages):
             body = section[s:e].strip()
             if not body:
                 continue
-            if title and s > 0:  # later pieces of a long clause keep its title
-                body = f"[{title}] {body}"
+            label = " > ".join(x for x in (part_at(start + s), title) if x)
+            if label:  # every piece says which part and clause it belongs to
+                body = f"[{label}] {body}"
             chunks.append({
                 "page": page_at(start + s),
                 "end_page": page_at(start + e - 1),
