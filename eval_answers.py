@@ -8,6 +8,7 @@ import sys
 import time
 
 import rag
+from eval_search import has_evidence
 from test_set import TESTS
 
 # Answers can contain symbols like ₹ or –. Without this, Windows fails to
@@ -29,7 +30,14 @@ def grade(test, reply, chunks):
         if not any(a.lower() in lowered for a in alternatives):
             problems.append(f"missing fact: one of {alternatives}")
     problems += rag.check_citations(reply, chunks)
-    if not rag.cited_pages(reply) & set(test["pages"]):
+
+    # A chunk labelled "Pages 15-16" could hold the answer on either page,
+    # so citing any page of a chunk that covers a correct page counts.
+    allowed = set(test["pages"])
+    for chunk in chunks:
+        if rag.chunk_pages(chunk) & set(test["pages"]):
+            allowed |= rag.chunk_pages(chunk)
+    if not rag.cited_pages(reply) & allowed:
         problems.append(f"does not cite the page with the answer {test['pages']}")
     return problems
 
@@ -41,6 +49,7 @@ def main():
           f"chunking by {rag.CHUNKING}, top {rag.TOP_K}\n")
 
     passed, seconds = 0, []
+    search_misses = 0  # failures where search never found the answer
     for number, test in enumerate(TESTS, start=1):
         start = time.perf_counter()
         reply, chunks = rag.answer(collection, test["question"])
@@ -48,15 +57,23 @@ def main():
 
         problems = grade(test, reply, chunks)
         passed += not problems
+        found = any(has_evidence(c, test["evidence"]) for c in chunks)
+        if problems and test["evidence"] and not found:
+            search_misses += 1
         print(f"{number}. {'PASS' if not problems else 'FAIL'} | {seconds[-1]:.0f}s | {test['question']}")
         print(f"   Searched: {[rag.page_label(c) for c in chunks]}")
+        if test["evidence"]:
+            print(f"   Answer text retrieved: {'yes' if found else 'NO'}")
         print(f"   Answer: {' '.join(reply.split())}")
         for problem in problems:
             print(f"   Problem: {problem}")
         print()
         print(f"{number}/{len(TESTS)} done", file=sys.stderr)  # progress on screen
 
+    failed = len(TESTS) - passed
     print(f"Passed: {passed}/{len(TESTS)} = {passed / len(TESTS):.0%}")
+    print(f"Failures caused by search (answer text not retrieved): {search_misses}/{failed}")
+    print(f"Failures caused by the model (answer text was retrieved): {failed - search_misses}/{failed}")
     print(f"Average time per answer: {sum(seconds) / len(seconds):.1f}s")
 
 
