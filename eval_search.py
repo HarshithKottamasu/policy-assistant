@@ -1,9 +1,11 @@
-"""Measure how often search finds the page that holds the answer.
+"""Measure how often, and how high, search ranks the page that holds the answer.
 
 Run with: python eval_search.py
 """
 
 import rag
+
+MAX_K = 10  # how deep to look for the correct page
 
 # (question, pages where the answer is). Checked by hand against the PDF.
 TESTS = [
@@ -36,17 +38,23 @@ TESTS = [
 def main():
     pages = rag.remove_headers(rag.read_pdf("data/policy.pdf"))
     collection = rag.build_index(rag.make_chunks(pages))
-    print(f"Settings: chunk size {rag.CHUNK_SIZE}, overlap {rag.CHUNK_OVERLAP}, "
-          f"top {rag.TOP_K}, {collection.count()} chunks\n")
+    print(f"Settings: embedding {rag.EMBED_MODEL or 'Chroma default (MiniLM)'}, "
+          f"chunk size {rag.CHUNK_SIZE}, overlap {rag.CHUNK_OVERLAP}, "
+          f"{collection.count()} chunks\n")
 
-    hits = 0
+    ranks = []
     for question, expected in TESTS:
-        found = [c["page"] for c in rag.search(collection, question)]
-        hit = any(page in found for page in expected)
-        hits += hit
-        print(f"{'HIT ' if hit else 'MISS'} | want {expected} | got {found} | {question}")
+        found = [c["page"] for c in rag.search(collection, question, k=MAX_K)]
+        # Position (1 = top result) of the first chunk from a correct page.
+        rank = next((i + 1 for i, page in enumerate(found) if page in expected), None)
+        ranks.append(rank)
+        label = f"rank {rank}" if rank else "not in top 10"
+        print(f"{label:>13} | want {expected} | top 4 {found[:4]} | {question}")
 
-    print(f"\nSearch hit rate: {hits}/{len(TESTS)} = {hits / len(TESTS):.0%}")
+    print()
+    for k in (4, 6, 10):
+        hits = sum(1 for r in ranks if r and r <= k)
+        print(f"Hit rate in top {k:>2}: {hits}/{len(TESTS)} = {hits / len(TESTS):.0%}")
 
 
 if __name__ == "__main__":
