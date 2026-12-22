@@ -50,5 +50,5 @@ for problem in rag.check_citations(reply, chunks):
 
 with st.expander("Policy text used for this answer"):
     for chunk in chunks:
-        st.markdown(f"**Page {chunk['page']}** (distance {chunk['distance']:.2f})")
+        st.markdown(f"**{rag.page_label(chunk)}** (distance {chunk['distance']:.2f})")
         st.write(chunk["text"])

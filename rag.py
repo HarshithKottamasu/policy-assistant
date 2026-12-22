@@ -1,3 +1,4 @@
+import bisect
 import os
 import re
 
@@ -7,6 +8,12 @@ from pypdf import PdfReader
 
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 150
+CHUNKING = "clauses"  # "clauses" splits at numbered clauses; "pages" is the old way
+MIN_SECTION = 200  # clauses shorter than this are joined to the next one
+
+# A numbered clause starts with 1-2 digits, a dot, a space, then a capital or digit,
+# like "10. Home Care Treatment" or "3. 30-day waiting period".
+CLAUSE_START = re.compile(r"(?<!\S)(?=\d{1,2}\. [A-Z0-9])")
 TOP_K = 4
 LLM_MODEL = "llama3.2"
 EMBED_MODEL = "nomic-embed-text"  # set to None to use Chroma's built-in model
@@ -17,7 +24,7 @@ NOT_FOUND = "I couldn't find this in the policy."
 
 PROMPT = """You help people understand their health insurance policy.
 Answer the question using ONLY the policy extracts below.
-Each extract starts with its page number, like [Page 11].
+Each extract starts with its page number, like [Page 11] or [Pages 11-12].
 
 Rules:
 - Use short, plain language.
@@ -60,9 +67,9 @@ def remove_headers(pages):
     return [(n, text.removeprefix(header)) for n, text in pages]
 
 
-def split_text(text, size=CHUNK_SIZE, overlap=CHUNK_OVERLAP):
-    """Split text into overlapping chunks without cutting a word at the end."""
-    chunks = []
+def split_spans(text, size=CHUNK_SIZE, overlap=CHUNK_OVERLAP):
+    """Return (start, end) positions of overlapping pieces, never cutting a word."""
+    spans = []
     start = 0
     while start < len(text):
         end = min(start + size, len(text))
@@ -70,20 +77,74 @@ def split_text(text, size=CHUNK_SIZE, overlap=CHUNK_OVERLAP):
             space = text.rfind(" ", start + size // 2, end)
             if space != -1:
                 end = space
-        chunks.append(text[start:end].strip())
+        spans.append((start, end))
         if end == len(text):
             break
         start = end - overlap
-    return chunks
+    return spans
+
+
+def clause_title(section):
+    """Return a clause's title, like "Delivery and New Born", or "" if none."""
+    match = re.match(r"\d{1,2}\. ([^:–]{3,70}?)(?::| –| A\. | i\. )", section)
+    return match.group(1).strip() if match else ""
 
 
 def make_chunks(pages):
-    """Return a list of chunks, each with its page number."""
-    return [
-        {"page": number, "text": chunk}
-        for number, text in pages
-        for chunk in split_text(text)
-    ]
+    """Split the policy into chunks, each with the pages it comes from."""
+    # Join all pages into one text, remembering where each page starts.
+    text, page_starts, page_numbers = "", [], []
+    for number, page_text in pages:
+        page_starts.append(len(text))
+        page_numbers.append(number)
+        text += page_text + " "
+
+    def page_at(position):
+        return page_numbers[bisect.bisect_right(page_starts, position) - 1]
+
+    # Cut points: every numbered clause, or every page in the old mode.
+    if CHUNKING == "clauses":
+        cuts = [m.start() for m in CLAUSE_START.finditer(text)]
+    else:
+        cuts = page_starts
+    cuts = sorted({0, *cuts, len(text)})
+
+    sections = []
+    for start, end in zip(cuts, cuts[1:]):
+        previous_is_short = sections and start - sections[-1][0] < MIN_SECTION
+        if CHUNKING == "clauses" and previous_is_short and end - sections[-1][0] <= CHUNK_SIZE:
+            sections[-1] = (sections[-1][0], end)
+        else:
+            sections.append((start, end))
+
+    chunks = []
+    for start, end in sections:
+        section = text[start:end]
+        title = clause_title(section) if CHUNKING == "clauses" else ""
+        for s, e in split_spans(section):
+            body = section[s:e].strip()
+            if not body:
+                continue
+            if title and s > 0:  # later pieces of a long clause keep its title
+                body = f"[{title}] {body}"
+            chunks.append({
+                "page": page_at(start + s),
+                "end_page": page_at(start + e - 1),
+                "text": body,
+            })
+    return chunks
+
+
+def page_label(chunk):
+    """Return "Page 11" or "Pages 11-12" for a chunk."""
+    if chunk["page"] == chunk["end_page"]:
+        return f"Page {chunk['page']}"
+    return f"Pages {chunk['page']}-{chunk['end_page']}"
+
+
+def chunk_pages(chunk):
+    """Return every page number a chunk covers."""
+    return set(range(chunk["page"], chunk["end_page"] + 1))
 
 
 def embed(texts, kind):
@@ -111,7 +172,7 @@ def build_index(chunks, name="policy"):
         collection.add(
             ids=[f"chunk-{i + j}" for j in range(len(batch))],
             documents=documents,
-            metadatas=[{"page": c["page"]} for c in batch],
+            metadatas=[{"page": c["page"], "end_page": c["end_page"]} for c in batch],
             embeddings=embed(documents, "document") if EMBED_MODEL else None,
         )
     return collection
@@ -126,7 +187,7 @@ def search(collection, question, k=TOP_K):
     else:
         result = collection.query(query_texts=[question], n_results=k)
     return [
-        {"text": text, "page": meta["page"], "distance": distance}
+        {"text": text, "page": meta["page"], "end_page": meta["end_page"], "distance": distance}
         for text, meta, distance in zip(
             result["documents"][0], result["metadatas"][0], result["distances"][0]
         )
@@ -146,7 +207,7 @@ def ask_llm(prompt):
 def answer(collection, question):
     """Find the relevant chunks, then ask the model to answer from them."""
     chunks = search(collection, question)
-    context = "\n\n".join(f"[Page {c['page']}] {c['text']}" for c in chunks)
+    context = "\n\n".join(f"[{page_label(c)}] {c['text']}" for c in chunks)
     reply = ask_llm(PROMPT.format(context=context, question=question, not_found=NOT_FOUND))
     return reply, chunks
 
@@ -156,7 +217,7 @@ def check_citations(reply, chunks):
     if NOT_FOUND in reply:
         return []
     cited = {int(n) for n in re.findall(r"Page (\d+)", reply)}
-    searched = {c["page"] for c in chunks}
+    searched = set().union(*(chunk_pages(c) for c in chunks))
     if not cited:
         return ["The answer cites no page."]
     wrong = sorted(cited - searched)
@@ -178,7 +239,7 @@ if __name__ == "__main__":
     for question in questions:
         reply, chunks = answer(collection, question)
         print(f"\n=== {question}")
-        print("Pages searched:", [c["page"] for c in chunks])
+        print("Pages searched:", [page_label(c) for c in chunks])
         print(reply)
         for problem in check_citations(reply, chunks):
             print("WARNING:", problem)

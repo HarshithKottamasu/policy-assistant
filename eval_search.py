@@ -39,17 +39,21 @@ def main():
     pages = rag.remove_headers(rag.read_pdf("data/policy.pdf"))
     collection = rag.build_index(rag.make_chunks(pages))
     print(f"Settings: embedding {rag.EMBED_MODEL or 'Chroma default (MiniLM)'}, "
+          f"chunking by {rag.CHUNKING}, "
           f"chunk size {rag.CHUNK_SIZE}, overlap {rag.CHUNK_OVERLAP}, "
           f"{collection.count()} chunks\n")
 
     ranks = []
     for question, expected in TESTS:
-        found = [c["page"] for c in rag.search(collection, question, k=MAX_K)]
-        # Position (1 = top result) of the first chunk from a correct page.
-        rank = next((i + 1 for i, page in enumerate(found) if page in expected), None)
+        found = rag.search(collection, question, k=MAX_K)
+        # Position (1 = top result) of the first chunk that covers a correct page.
+        rank = next(
+            (i + 1 for i, c in enumerate(found) if rag.chunk_pages(c) & set(expected)),
+            None,
+        )
         ranks.append(rank)
         label = f"rank {rank}" if rank else "not in top 10"
-        print(f"{label:>13} | want {expected} | top 4 {found[:4]} | {question}")
+        print(f"{label:>13} | want {expected} | top 4 {[rag.page_label(c) for c in found[:4]]} | {question}")
 
     print()
     for k in (4, 6, 10):
