@@ -9,6 +9,10 @@ CHUNK_SIZE = 800
 CHUNK_OVERLAP = 150
 TOP_K = 4
 LLM_MODEL = "llama3.2"
+EMBED_MODEL = "nomic-embed-text"  # set to None to use Chroma's built-in model
+
+# nomic-embed-text works best when told whether a text is a question or a passage.
+EMBED_PREFIXES = {"nomic-embed-text": ("search_query: ", "search_document: ")}
 NOT_FOUND = "I couldn't find this in the policy."
 
 PROMPT = """You help people understand their health insurance policy.
@@ -82,6 +86,17 @@ def make_chunks(pages):
     ]
 
 
+def embed(texts, kind):
+    """Turn texts into vectors with the Ollama embedding model.
+
+    kind is "query" for questions and "document" for policy chunks.
+    """
+    query_prefix, document_prefix = EMBED_PREFIXES.get(EMBED_MODEL, ("", ""))
+    prefix = query_prefix if kind == "query" else document_prefix
+    response = ollama.embed(model=EMBED_MODEL, input=[prefix + t for t in texts])
+    return response["embeddings"]
+
+
 def build_index(chunks, name="policy"):
     """Embed every chunk and store it in ChromaDB with its page number."""
     client = chromadb.EphemeralClient()
@@ -92,17 +107,24 @@ def build_index(chunks, name="policy"):
         return collection
     for i in range(0, len(chunks), 100):
         batch = chunks[i:i + 100]
+        documents = [c["text"] for c in batch]
         collection.add(
             ids=[f"chunk-{i + j}" for j in range(len(batch))],
-            documents=[c["text"] for c in batch],
+            documents=documents,
             metadatas=[{"page": c["page"]} for c in batch],
+            embeddings=embed(documents, "document") if EMBED_MODEL else None,
         )
     return collection
 
 
 def search(collection, question, k=TOP_K):
     """Return the k chunks closest in meaning to the question."""
-    result = collection.query(query_texts=[question], n_results=k)
+    if EMBED_MODEL:
+        result = collection.query(
+            query_embeddings=embed([question], "query"), n_results=k
+        )
+    else:
+        result = collection.query(query_texts=[question], n_results=k)
     return [
         {"text": text, "page": meta["page"], "distance": distance}
         for text, meta, distance in zip(
@@ -112,7 +134,7 @@ def search(collection, question, k=TOP_K):
 
 
 def ask_llm(prompt):
-    """Send a prompt to the local model. The only function tied to Ollama."""
+    """Send a prompt to the local language model and return its reply."""
     response = ollama.chat(
         model=LLM_MODEL,
         messages=[{"role": "user", "content": prompt}],
