@@ -26,6 +26,17 @@ EMBED_MODEL = "nomic-embed-text"  # set to None to use Chroma's built-in model
 EMBED_PREFIXES = {"nomic-embed-text": ("search_query: ", "search_document: ")}
 NOT_FOUND = "I couldn't find this in the policy."
 
+# People ask "is a nose job covered?" but policies say "cosmetic or plastic surgery".
+# When True, the model also rewrites each question in policy wording for search.
+REWRITE_QUERIES = False
+
+REWRITE_PROMPT = """Rewrite this question about a health insurance policy as a search
+query, using the formal words an insurance policy document would use.
+Keep the meaning. Reply with the search query only, on one line.
+
+Question: {question}
+Search query:"""
+
 PROMPT = """You help people understand their health insurance policy.
 Answer the question using ONLY the policy extracts below.
 Each extract starts with its page number, like [Page 11] or [Pages 11-12],
@@ -210,6 +221,29 @@ def search(collection, question, k=TOP_K):
     ]
 
 
+def rewrite_query(question):
+    """Return the question rewritten in policy wording, for search only."""
+    reply = ask_llm(REWRITE_PROMPT.format(question=question))
+    lines = [line.strip() for line in reply.splitlines() if line.strip()]
+    return lines[0].strip('"') if lines else question
+
+
+def retrieve(collection, question, k=TOP_K):
+    """Search with the question and, if enabled, its policy-wording rewrite.
+
+    The model's outside knowledge only shapes the search. The answer still
+    comes only from the policy text that is found.
+    """
+    if not REWRITE_QUERIES:
+        return search(collection, question, k)
+    found = search(collection, question, k) + search(collection, rewrite_query(question), k)
+    best = {}
+    for chunk in found:  # the same chunk can be found twice; keep its best score
+        if chunk["text"] not in best or chunk["distance"] < best[chunk["text"]]["distance"]:
+            best[chunk["text"]] = chunk
+    return sorted(best.values(), key=lambda c: c["distance"])[:k]
+
+
 def ask_llm(prompt):
     """Send a prompt to the local language model and return its reply."""
     response = ollama.chat(
@@ -222,7 +256,7 @@ def ask_llm(prompt):
 
 def answer(collection, question):
     """Find the relevant chunks, then ask the model to answer from them."""
-    chunks = search(collection, question)
+    chunks = retrieve(collection, question)
     context = "\n\n".join(f"[{page_label(c)}] {c['text']}" for c in chunks)
     reply = ask_llm(PROMPT.format(context=context, question=question, not_found=NOT_FOUND))
     return reply, chunks

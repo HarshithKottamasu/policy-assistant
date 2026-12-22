@@ -1,6 +1,6 @@
 Settings: model llama3.2, embedding nomic-embed-text, chunking by clauses, top 4
 
-1. PASS | 1s | Is air ambulance covered, and up to what amount?
+1. PASS | 2s | Is air ambulance covered, and up to what amount?
    Searched: ['Page 11', 'Page 11', 'Page 10', 'Page 19']
    Answer text retrieved: yes
    Answer: Yes, air ambulance is covered, up to Rs.2,50,000/- per hospitalization, not exceeding Rs.5,00,000/- per Policy Period, if the service was availed on the advice of the treating Medical Practitioner / Hospital. (Page 11)
@@ -10,10 +10,11 @@ Settings: model llama3.2, embedding nomic-embed-text, chunking by clauses, top 4
    Answer text retrieved: yes
    Answer: According to [Page 11] [COVERAGE > Pre-Hospitalization Expenses], pre-hospitalization expenses are covered for a period not exceeding 60 days prior to the date of hospitalization. (Page 11)
 
-3. PASS | 1s | How many days of post-hospitalization expenses are covered?
+3. FAIL | 1s | How many days of post-hospitalization expenses are covered?
    Searched: ['Page 11', 'Page 6', 'Page 18', 'Page 9']
    Answer text retrieved: yes
-   Answer: Post-hospitalization Medical Expenses are covered for a period up to 90 days from the date of discharge from the hospital, provided the expenses are incurred for the same condition for which the Insured Person was hospitalized and the inpatient hospitalization claim is admissible (Page 11).
+   Answer: According to [Page 11] [COVERAGE > Post-Hospitalization Expenses], medical expenses incurred during a pre-defined number of days immediately after the Insured Person is discharged from the hospital are covered, provided that: i. Such medical expenses are incurred for the same condition for which the Insured Person’s hospitalization was required, and ii. The inpatient hospitalization claim for such hospitalization is admissible by the insurance company. The exact number of days is not specified in this extract, but it is mentioned that the policy has a specific limit for this benefit, which is 120 days during the entire Policy Period.
+   Problem: missing fact: one of ['90']
 
 4. PASS | 0s | What type of hospital room is covered?
    Searched: ['Page 9', 'Page 12', 'Page 9', 'Page 12']
@@ -48,8 +49,9 @@ Settings: model llama3.2, embedding nomic-embed-text, chunking by clauses, top 4
 10. FAIL | 1s | What is the waiting period for delivery expenses?
    Searched: ['Page 32', 'Pages 13-14', 'Page 30', 'Page 7']
    Answer text retrieved: NO
-   Answer: The waiting period for delivery expenses is 30 days, but only for the first delivery. After that, expenses for subsequent deliveries are covered, subject to a maximum of 2 deliveries in the entire lifetime of the Insured Person (Page 13-14).
+   Answer: The waiting period for delivery expenses is 30 days from the first policy commencement date, but this exclusion does not apply if the Insured Person has Continuous Coverage for more than twelve months (Page 32).
    Problem: missing fact: one of ['24']
+   Problem: does not cite the page with the answer [14]
 
 11. PASS | 1s | What is the waiting period for bariatric surgery?
    Searched: ['Page 15', 'Pages 14-15', 'Page 15', 'Page 32']
@@ -102,7 +104,7 @@ Settings: model llama3.2, embedding nomic-embed-text, chunking by clauses, top 4
 20. PASS | 1s | How many days do I have to cancel a new policy and get a refund?
    Searched: ['Page 40', 'Page 41', 'Page 41', 'Page 42']
    Answer text retrieved: yes
-   Answer: You have 30 days from the date of receipt of the policy document to cancel and get a refund, subject to a deduction of a proportionate risk premium for the period of cover and any expenses incurred (Page 42).
+   Answer: You have 30 days from the date of receipt of the policy document to cancel and get a refund, provided you haven't made any claim (Page 42, [CONDITIONS > Free Look Period]).
 
 21. FAIL | 0s | Is a nose job covered?
    Searched: ['Page 16', 'Page 18', 'Page 14', 'Page 35']
@@ -129,7 +131,7 @@ Settings: model llama3.2, embedding nomic-embed-text, chunking by clauses, top 4
    Searched: ['Pages 21-22', 'Pages 27-28', 'Page 42', 'Pages 26-27']
    Answer: I couldn't find this in the policy.
 
-Passed: 20/25 = 80%
-Failures caused by search (answer text not retrieved): 3/5
-Failures caused by the model (answer text was retrieved): 2/5
-Average time per answer: 0.6s
+Passed: 19/25 = 76%
+Failures caused by search (answer text not retrieved): 3/6
+Failures caused by the model (answer text was retrieved): 3/6
+Average time per answer: 0.7s

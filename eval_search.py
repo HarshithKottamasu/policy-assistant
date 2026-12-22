@@ -24,7 +24,7 @@ def main():
     pages = rag.remove_headers(rag.read_pdf("data/policy.pdf"))
     collection = rag.build_index(rag.make_chunks(pages))
     print(f"Settings: embedding {rag.EMBED_MODEL or 'Chroma default (MiniLM)'}, "
-          f"chunking by {rag.CHUNKING}, "
+          f"chunking by {rag.CHUNKING}, rewrite {rag.REWRITE_QUERIES}, "
           f"chunk size {rag.CHUNK_SIZE}, overlap {rag.CHUNK_OVERLAP}, "
           f"{collection.count()} chunks\n")
 
@@ -33,11 +33,13 @@ def main():
 
     ranks = []
     for test in tests:
-        found = rag.search(collection, test["question"], k=MAX_K)
+        found = rag.retrieve(collection, test["question"], k=MAX_K)
         rank = evidence_rank(found, test["evidence"])
         ranks.append(rank)
         label = f"rank {rank}" if rank else "not in top 10"
         print(f"{label:>13} | top 4 {[rag.page_label(c) for c in found[:4]]} | {test['question']}")
+        if rag.REWRITE_QUERIES:
+            print(f"{'':>13} | searched as: {rag.rewrite_query(test['question'])}")
 
     print()
     for k in (4, 6, 10):
