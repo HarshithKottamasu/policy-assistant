@@ -2,11 +2,30 @@ import os
 import re
 
 import chromadb
+import ollama
 from pypdf import PdfReader
 
 CHUNK_SIZE = 800
 CHUNK_OVERLAP = 150
 TOP_K = 4
+LLM_MODEL = "llama3.2"
+
+PROMPT = """You help people understand their health insurance policy.
+Answer the question using ONLY the policy extracts below.
+Each extract starts with its page number, like [Page 11].
+
+Rules:
+- Use short, plain language.
+- End every fact with its page number, like (Page 11).
+- If the extracts do not answer the question, reply exactly:
+  "I couldn't find this in the policy."
+- Do not use outside knowledge about insurance.
+
+Policy extracts:
+{context}
+
+Question: {question}
+Answer:"""
 
 
 def read_pdf(file):
@@ -89,17 +108,36 @@ def search(collection, question, k=TOP_K):
     ]
 
 
+def ask_llm(prompt):
+    """Send a prompt to the local model. The only function tied to Ollama."""
+    response = ollama.chat(
+        model=LLM_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        options={"temperature": 0},
+    )
+    return response["message"]["content"]
+
+
+def answer(collection, question):
+    """Find the relevant chunks, then ask the model to answer from them."""
+    chunks = search(collection, question)
+    context = "\n\n".join(f"[Page {c['page']}] {c['text']}" for c in chunks)
+    reply = ask_llm(PROMPT.format(context=context, question=question))
+    return reply, chunks
+
+
 if __name__ == "__main__":
     pages = remove_headers(read_pdf("data/policy.pdf"))
     collection = build_index(make_chunks(pages))
     print("Chunks stored:", collection.count())
 
     questions = [
-        "What is the waiting period for joint replacement?",
-        "Is knee surgery covered?",
-        "Is a planned knee replacement covered from day one?",
+        "Is air ambulance covered, and up to what amount?",
+        "How many days do I have to cancel a new policy and get a refund?",
+        "Does this policy cover my car if it is damaged?",
     ]
     for question in questions:
+        reply, chunks = answer(collection, question)
         print(f"\n=== {question}")
-        for r in search(collection, question):
-            print(f"Page {r['page']} | distance {r['distance']:.2f} | {r['text'][:120]}")
+        print("Pages searched:", [c["page"] for c in chunks])
+        print(reply)
