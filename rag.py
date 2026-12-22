@@ -212,11 +212,19 @@ def answer(collection, question):
     return reply, chunks
 
 
+def cited_pages(reply):
+    """Return the page numbers an answer cites, like "Page 11" or "Pages 11-12"."""
+    pages = set()
+    for first, last in re.findall(r"Pages? (\d+)(?:\s*[-–]\s*(\d+))?", reply):
+        pages.update(range(int(first), int(last or first) + 1))
+    return pages
+
+
 def check_citations(reply, chunks):
     """Return a list of problems with the page numbers the model cited."""
     if NOT_FOUND in reply:
         return []
-    cited = {int(n) for n in re.findall(r"Page (\d+)", reply)}
+    cited = cited_pages(reply)
     searched = set().union(*(chunk_pages(c) for c in chunks))
     if not cited:
         return ["The answer cites no page."]

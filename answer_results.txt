@@ -1,0 +1,118 @@
+Settings: model llama3.2, embedding nomic-embed-text, chunking by clauses, top 4
+
+1. PASS | 3s | Is air ambulance covered, and up to what amount?
+   Searched: ['Page 11', 'Page 11', 'Page 10', 'Page 19']
+   Answer: Yes, air ambulance is covered, up to Rs.2,50,000/- per hospitalization, not exceeding Rs.5,00,000/- per Policy Period, if the service was availed on the advice of the treating Medical Practitioner / Hospital (Page 11).
+
+2. FAIL | 1s | How many days of pre-hospitalization expenses are covered?
+   Searched: ['Page 11', 'Page 6', 'Page 9', 'Pages 37-38']
+   Answer: Pre-Hospitalization Medical Expenses means medical expenses incurred during a pre-defined number of days preceding the hospitalization of the Insured Person, provided that: i. Such medical expenses are incurred for the same condition for which the Insured Person’s hospitalization was required and ii. The inpatient hospitalization claim for such hospitalization is admissible by the insurance company. (Page 6)
+   Problem: missing fact: one of ['60']
+   Problem: does not cite the page with the answer [11]
+
+3. PASS | 1s | How many days of post-hospitalization expenses are covered?
+   Searched: ['Page 11', 'Page 9', 'Page 6', 'Page 6']
+   Answer: According to [Page 11], Post-Hospitalization Expenses are payable up to 90 days from the date of discharge from the hospital, provided that the expenses are incurred for the same condition for which the Insured Person was hospitalized and the inpatient hospitalization claim is admissible. (Page 11)
+
+4. PASS | 0s | What type of hospital room is covered?
+   Searched: ['Page 9', 'Page 12', 'Pages 8-9', 'Page 4']
+   Answer: A Private Single A/C room is covered (Page 9).
+
+5. PASS | 1s | What is the limit for home care treatment?
+   Searched: ['Pages 11-12', 'Page 10', 'Page 16', 'Page 12']
+   Answer: The limit for Home Care Treatment is up to 10% of the Sum Insured, subject to a maximum of Rs. 5 lakhs in a Policy Year, (Page 11).
+
+6. PASS | 1s | Is tele-consultation limited?
+   Searched: ['Page 17', 'Pages 17-18', 'Page 18', 'Pages 15-16']
+   Answer: No, there is no limit on the count of Tele-Consultations that can be availed in a Policy Year by each Insured Person (Page 17).
+
+7. PASS | 1s | Is there automatic restoration of the sum insured?
+   Searched: ['Page 13', 'Page 13', 'Page 45', 'Page 44']
+   Answer: Yes, there is automatic restoration of the Basic Sum Insured by 100% immediately upon exhaustion of the Basic Sum Insured and accrued Cumulative Bonus, if any, once during the Policy Period (Page 13).
+
+8. PASS | 1s | What is the waiting period for pre-existing diseases?
+   Searched: ['Page 30', 'Page 30', 'Page 31', 'Pages 31-32']
+   Answer: The waiting period for pre-existing diseases is 36 months (3 years) of continuous coverage after the date of inception of the first policy with the insurer, (Page 31).
+
+9. PASS | 1s | Is any illness covered in the first 30 days?
+   Searched: ['Page 32', 'Page 12', 'Page 31', 'Page 30']
+   Answer: No, expenses related to the treatment of any illness within 30 days from the first policy commencement date are excluded, except claims arising due to an accident (Page 32).
+
+10. FAIL | 0s | What is the waiting period for delivery expenses?
+   Searched: ['Page 32', 'Pages 13-14', 'Page 7', 'Page 30']
+   Answer: The waiting period for delivery expenses is 0 days, as there is no waiting period mentioned for delivery expenses in the policy extracts.
+   Problem: missing fact: one of ['24']
+   Problem: The answer cites no page.
+   Problem: does not cite the page with the answer [14]
+
+11. PASS | 1s | What is the waiting period for bariatric surgery?
+   Searched: ['Page 15', 'Pages 14-15', 'Page 32', 'Page 15']
+   Answer: The waiting period for bariatric surgery is 36 months from the date of first commencement of this policy and continuous renewal thereof with the Company (Page 15).
+
+12. FAIL | 0s | How much is paid per outpatient consultation?
+   Searched: ['Pages 15-16', 'Page 16', 'Page 17', 'Page 16']
+   Answer: The limit of per consultation is Rs. 300/- (Page 16).
+   Problem: does not cite the page with the answer [15]
+
+13. PASS | 0s | How much hospital cash is paid per day for Rs. 5 lakh cover?
+   Searched: ['Page 18', 'Pages 15-16', 'Page 10', 'Pages 14-15']
+   Answer: For a Rs. 5 lakh cover, the daily hospital cash benefit is 500/- (Page 18).
+
+14. PASS | 1s | Is there a co-payment?
+   Searched: ['Page 39', 'Page 3', 'Page 37', 'Page 39']
+   Answer: Yes, there is a co-payment. The policy is subject to a 10% co-payment for claims made by Insured Persons whose age at the time of entry is 61 years and above, for certain sections (II.1 to II.11, II.15, and II.25). (Page 39)
+
+15. FAIL | 0s | How soon must I inform the insurer about emergency hospitalization?
+   Searched: ['Pages 37-38', 'Pages 37-38', 'Page 37', 'Page 32']
+   Answer: You must inform the insurer about emergency hospitalization within 24 hours of the date and time of hospitalization (Page 37).
+   Problem: does not cite the page with the answer [38]
+
+16. FAIL | 0s | How long do I have to file a reimbursement claim?
+   Searched: ['Pages 37-38', 'Pages 37-38', 'Page 38', 'Page 45']
+   Answer: You must file a reimbursement claim within 15 days from the date of discharge from the Hospital (Page 11).
+   Problem: Cited page(s) [11] were not in the search results [37, 38, 45].
+   Problem: does not cite the page with the answer [37]
+
+17. FAIL | 0s | What is the grace period for renewal?
+   Searched: ['Page 4', 'Page 41', 'Page 7', 'Pages 44-45']
+   Answer: The grace period for renewal is 30 days, except for monthly payment mode where it is 15 days, (Page 4).
+   Problem: does not cite the page with the answer [41]
+
+18. PASS | 1s | What cumulative bonus do I get with Rs. 5 lakh cover?
+   Searched: ['Pages 12-13', 'Page 13', 'Page 14', 'Page 13']
+   Answer: You will get 50% of the Basic Sum Insured under this policy, which is 50% of Rs. 5,00,000/-, i.e. Rs. 2,50,000/-. (Page 12)
+
+19. FAIL | 0s | Is a planned knee replacement covered from day one?
+   Searched: ['Page 30', 'Page 14', 'Page 9', 'Page 31']
+   Answer: I couldn't find this in the policy.
+   Problem: refused, but the policy does answer this
+
+20. PASS | 0s | How many days do I have to cancel a new policy and get a refund?
+   Searched: ['Page 40', 'Page 41', 'Page 41', 'Page 42']
+   Answer: You have 30 days to cancel a new policy and get a refund, (Page 42).
+
+21. FAIL | 0s | Is a nose job covered?
+   Searched: ['Page 16', 'Page 14', 'Page 35', 'Page 18']
+   Answer: I couldn't find this in the policy.
+   Problem: refused, but the policy does answer this
+
+22. FAIL | 0s | Does it pay for IVF?
+   Searched: ['Page 25', 'Page 34', 'Page 10', 'Page 34']
+   Answer: Yes, it pays for Assisted Reproduction services including artificial insemination and advanced reproductive technologies such as IVF (Page 34).
+   Problem: missing fact: one of ['exclu', 'not covered', "isn't covered", 'not payable']
+
+23. FAIL | 0s | Can I get treated abroad?
+   Searched: ['Pages 11-12', 'Page 12', 'Page 12', 'Page 12']
+   Answer: I couldn't find this in the policy.
+   Problem: refused, but the policy does answer this
+
+24. PASS | 0s | Does this policy cover my car if it is damaged?
+   Searched: ['Pages 19-20', 'Page 39', 'Page 19', 'Page 45']
+   Answer: I couldn't find this in the policy.
+
+25. PASS | 0s | What is the premium for a 30-year-old?
+   Searched: ['Pages 21-22', 'Pages 27-28', 'Page 42', 'Pages 26-27']
+   Answer: I couldn't find this in the policy.
+
+Passed: 15/25 = 60%
+Average time per answer: 0.6s
