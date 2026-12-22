@@ -82,12 +82,14 @@ def make_chunks(pages):
     ]
 
 
-def build_index(chunks):
+def build_index(chunks, name="policy"):
     """Embed every chunk and store it in ChromaDB with its page number."""
     client = chromadb.EphemeralClient()
-    collection = client.create_collection(
-        "policy", metadata={"hnsw:space": "cosine"}
+    collection = client.get_or_create_collection(
+        name, metadata={"hnsw:space": "cosine"}
     )
+    if collection.count() > 0:  # this PDF was already indexed
+        return collection
     for i in range(0, len(chunks), 100):
         batch = chunks[i:i + 100]
         collection.add(
