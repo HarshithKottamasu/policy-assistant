@@ -9,6 +9,7 @@ CHUNK_SIZE = 800
 CHUNK_OVERLAP = 150
 TOP_K = 4
 LLM_MODEL = "llama3.2"
+NOT_FOUND = "I couldn't find this in the policy."
 
 PROMPT = """You help people understand their health insurance policy.
 Answer the question using ONLY the policy extracts below.
@@ -18,7 +19,7 @@ Rules:
 - Use short, plain language.
 - End every fact with its page number, like (Page 11).
 - If the extracts do not answer the question, reply exactly:
-  "I couldn't find this in the policy."
+  "{not_found}"
 - Do not use outside knowledge about insurance.
 
 Policy extracts:
@@ -122,8 +123,22 @@ def answer(collection, question):
     """Find the relevant chunks, then ask the model to answer from them."""
     chunks = search(collection, question)
     context = "\n\n".join(f"[Page {c['page']}] {c['text']}" for c in chunks)
-    reply = ask_llm(PROMPT.format(context=context, question=question))
+    reply = ask_llm(PROMPT.format(context=context, question=question, not_found=NOT_FOUND))
     return reply, chunks
+
+
+def check_citations(reply, chunks):
+    """Return a list of problems with the page numbers the model cited."""
+    if NOT_FOUND in reply:
+        return []
+    cited = {int(n) for n in re.findall(r"Page (\d+)", reply)}
+    searched = {c["page"] for c in chunks}
+    if not cited:
+        return ["The answer cites no page."]
+    wrong = sorted(cited - searched)
+    if wrong:
+        return [f"Cited page(s) {wrong} were not in the search results {sorted(searched)}."]
+    return []
 
 
 if __name__ == "__main__":
@@ -141,3 +156,5 @@ if __name__ == "__main__":
         print(f"\n=== {question}")
         print("Pages searched:", [c["page"] for c in chunks])
         print(reply)
+        for problem in check_citations(reply, chunks):
+            print("WARNING:", problem)
