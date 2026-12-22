@@ -249,7 +249,7 @@ def ask_llm(prompt):
     response = ollama.chat(
         model=LLM_MODEL,
         messages=[{"role": "user", "content": prompt}],
-        options={"temperature": 0},
+         options={"temperature": 0, "seed": 42},
     )
     return response["message"]["content"]
 

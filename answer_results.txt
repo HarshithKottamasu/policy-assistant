@@ -134,4 +134,4 @@ Settings: model llama3.2, embedding nomic-embed-text, chunking by clauses, top 4
 Passed: 19/25 = 76%
 Failures caused by search (answer text not retrieved): 3/6
 Failures caused by the model (answer text was retrieved): 3/6
-Average time per answer: 0.7s
+Average time per answer: 0.6s
