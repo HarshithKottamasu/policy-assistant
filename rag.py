@@ -95,8 +95,8 @@ if __name__ == "__main__":
     print("Chunks stored:", collection.count())
 
     questions = [
-        "How many days can I take to cancel a new policy and get a refund?",
-        "Is air ambulance covered?",
+        "What is the waiting period for joint replacement?",
+        "Is knee surgery covered?",
         "Is a planned knee replacement covered from day one?",
     ]
     for question in questions:
